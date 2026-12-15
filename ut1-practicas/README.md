@@ -307,6 +307,18 @@ Explotan el factor humano manipulando emociones como el miedo, la urgencia, la c
 
 Dibuja el esquema de red (a mano o en herramienta) colocando y conectando los elementos. Justifica cada capa en la tabla (principio de defensa en profundidad):
 
+```mermaid
+flowchart TB
+    INET(("Internet")) --- FW["Router / Cortafuegos frontera"]
+    FW --- DMZ["DMZ (Servidor Web / Correo público)"]
+    FW --- IPS["IDS / IPS"]
+    IPS --- SW["Red interna segmentada en VLANs"]
+    SW --- V1["VLAN Servidores internos (Ficheros, BD)"]
+    SW --- V2["VLAN Puestos de empleados"]
+    SW --- V3["VLAN Wi-Fi de invitados (aislada)"]
+    TELE["Personal en teletrabajo"] -. "Túnel cifrado VPN" .-> FW
+```
+
 | Elemento | Función | Qué protege / de qué |
 | :--- | :--- | :--- |
 | Router / cortafuegos frontera | Filtrado de paquetes e inspección del tráfico de red externo. | Red interna de accesos externos directos no autorizados. |

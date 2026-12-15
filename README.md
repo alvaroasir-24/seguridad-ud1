@@ -4,9 +4,10 @@ Repositorio de documentación y prácticas de la **UD1 (Fundamentos de la Seguri
 
 ## Contenido
 
-1. [Actividades y Prácticas UT1 (AA1–AA9, P1–P9)](./ut1-practicas/)
-2. [Práctica: Directivas de Seguridad Local en Windows Server 2025 (Server Core)](./practica-directivas-windows/)
-3. [Práctica: Directivas de Seguridad Local en Debian 13 (CLI y Desktop)](./practica-directivas-debian13/)
+1. [Apuntes UT1 — Fundamentos de la Seguridad Informática (Temas 1–14 y Glosario)](./ut1-apuntes/)
+2. [Actividades y Prácticas UT1 (AA1–AA9, P1–P9)](./ut1-practicas/)
+3. [Práctica: Directivas de Seguridad Local en Windows Server 2025 (Server Core)](./practica-directivas-windows/)
+4. [Práctica: Directivas de Seguridad Local en Debian 13 (CLI y Desktop)](./practica-directivas-debian13/)
 
 ## Material adicional
 
