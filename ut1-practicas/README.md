@@ -1,0 +1,804 @@
+# UT1 · Actividades y prácticas — Fundamentos de la Seguridad Informática
+
+**Módulo:** Seguridad y Alta Disponibilidad (SAD) · **Ciclo:** 2.º ASIR · **RA1**  
+**Alumno:** Álvaro Martín
+
+Material de la UT1 en dos ficheros:
+
+| Fichero | Contenido |
+| :--- | :--- |
+| `UT1_apuntes.md` | Teoría para el alumnado: 14 temas (introducción, CIDAN, conceptos, física/lógica, activa/pasiva, buenas prácticas, control de acceso, ingeniería social, criptografía, vulnerabilidades, rootkits, perímetro, forense) y glosario. |
+| `UT1_practicas.md` | Las actividades de aula (AA1–AA9), las prácticas de laboratorio (P1–P9) y un anexo docente con secuenciación, evaluación y claves de corrección. |
+
+> **Fuentes:** apuntes originales en PDF aportados y guía del SAI del aula (`configuracion_sai.odt`, SAI Riello iDialog + PowerShield, Aula 16).  
+> **Para el docente:** imprime solo las Partes A y B para el alumnado. Las claves de corrección y la evaluación están agrupadas en la Parte C.
+
+---
+
+## Índice General
+
+| Bloque | Código | Título | CE | Sesión |
+| :--- | :--- | :--- | :--- | :--- |
+| Introducción | §0 | Mapa de criterios, ámbito de laboratorio y entregables | todos | — |
+| A · Actividades de aula | AA1 | Matriz de riesgo | a | 2–3 |
+| A · Actividades de aula | AA2 | Análisis de un incidente | a | 2–3 |
+| A · Actividades de aula | AA3 | Clasificar medidas de seguridad | b | 4 |
+| A · Actividades de aula | AA4 | Clasificar vulnerabilidades | c | 2–3 |
+| A · Actividades de aula | AA5 | Ingeniería social | d | 7 |
+| A · Actividades de aula | AA6 | Biometría: ventajas y límites | f | 8–9 |
+| A · Actividades de aula | AA7 | Criptografía en reposo y en tránsito | g | 11 |
+| A · Actividades de aula | AA8 | Diseño de protección perimetral | h | 14 |
+| A · Actividades de aula | AA9 | Fases del análisis forense | i | 15 |
+| B · Prácticas de laboratorio | P1 | Directivas de seguridad local en Windows | e | 8–9 |
+| B · Prácticas de laboratorio | P2 | Política de contraseñas en Linux (PAM) | e | 8–9 |
+| B · Prácticas de laboratorio | P3 | Cifrado de una carpeta con eCryptfs (optativa) | g | autónoma |
+| B · Prácticas de laboratorio | P4 | Recuperación de credenciales (Ophcrack / John) | g | autónoma |
+| B · Prácticas de laboratorio | P5 | Integridad y anti-rootkit: SFC, DISM y rkhunter | a | 10 + autónoma |
+| B · Prácticas de laboratorio | P6 | Proteger el gestor de arranque GRUB | h | demo en 14 + autónoma |
+| B · Prácticas de laboratorio | P7 | SAI: tipos, dimensionado y monitorización | a, b | 5 |
+| B · Prácticas de laboratorio | P8 | Copias de seguridad incrementales con tar | a, b | 6 |
+| B · Prácticas de laboratorio | P9 | Cifrado de volúmenes con LUKS | g | 12–13 |
+| C · Anexo docente | C.1 | Secuenciación por sesiones (16 h) | — | — |
+
+---
+
+## 0. Mapa de criterios y ámbito de laboratorio
+
+### Cobertura de criterios de evaluación (RA1)
+
+| CE | Criterio | Peso | Teoría (apuntes) | Actividad de aula | Práctica |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| a | Valorar la importancia de asegurar privacidad, coherencia y disponibilidad | 1,59 | §3, §4, §6.2, §12 | AA1, AA2 | P5, P7, P8 |
+| b | Describir las diferencias entre seguridad física y lógica | 1,59 | §5, §6 | AA3 | P7, P8 |
+| c | Clasificar las principales vulnerabilidades según tipología y origen | 1,59 | §11 | AA4 | — |
+| d | Contrastar la incidencia de la ingeniería social en los fraudes informáticos | 1,59 | §9 | AA5 | — |
+| e | Adoptar políticas de contraseñas | 1,59 | §8.2 | — | P1, P2 |
+| f | Valorar las ventajas de los sistemas biométricos | 1,59 | §8.3 | AA6 | — |
+| g | Aplicar técnicas criptográficas en almacenamiento y transmisión | 1,59 | §10 | AA7 | P3, P4, P9 |
+| h | Reconocer la necesidad de un plan integral de protección perimetral | 1,59 | §13, §8.1 | AA8 | P6 (arranque) |
+| i | Identificar las fases del análisis forense ante ataques | 1,59 | §14 | AA9 | — |
+| **Total** | **RA1** | **14,31** | | | |
+
+Los 9 criterios quedan cubiertos, cada uno con teoría y al menos una actividad o práctica. Reparto del CE g: el almacenamiento se trabaja en P9 (y P3, optativa) y la transmisión en AA7.
+
+### Ámbito de laboratorio
+
+Las prácticas de recuperación de credenciales (P4) y de acceso por GRUB (P6) se realizan exclusivamente sobre máquinas virtuales propias o autorizadas por el centro, con fines de comprensión de la seguridad. No se aplican sobre sistemas de terceros. El objetivo pedagógico es entender por qué determinadas defensas (cifrado de disco, contraseñas robustas, control de arranque) son necesarias. En LUKS (P9) y en SSH (AA7) se hace una instantánea de la VM antes de empezar. La simulación de corte eléctrico de P7 se hace solo con equipos de prueba.
+
+### Entregables mínimos exigibles
+
+- **P1/P2:** capturas de la política de contraseñas aplicada en Windows y en Linux, incluyendo los mensajes de rechazo → CE e.
+- **P5:** log de SFC (extracto CBS) + informe de `rkhunter` → CE a (integridad).
+- **P7:** cálculo de dimensionado del SAI con el tipo elegido y justificado, y captura de la monitorización → CE a/b (disponibilidad).
+- **P8:** salidas de las copias completa e incrementales, restauración verificada con `diff -r` y comprobación de hashes → CE a/b (disponibilidad).
+- **P9 (y, opcionalmente, P3):** evidencias del volumen LUKS (ver su entrega y rúbrica propias) → CE g (reposo).
+- **AA7:** capturas de GnuPG, TLS y SSH con respuestas → CE g (tránsito).
+- **P4:** documento PDF del proceso Ophcrack/John con conclusiones sobre longitud y complejidad → CE g (refuerzo).
+- **AA8:** esquema perimetral → CE h.
+
+---
+
+# Parte A · Actividades de aula
+
+## AA1 · Matriz de riesgo — CE a
+
+**Nombre/s:** Álvaro Martín · **Fecha:** 20/10/2026 · **Tiempo:** 20 min
+
+> **Recordatorio:** Riesgo = Probabilidad × Impacto. Escala 1–4 (1 insignificante, 2 baja, 3 mediana, 4 alta). Niveles: bajo 1–6 · medio 8–9 · alto 12–16.
+
+Completa la tabla para 6 activos del aula/centro. Asigna probabilidad e impacto, calcula el riesgo y su nivel.
+
+| Activo | Amenaza principal | Prob. (1–4) | Impacto (1–4) | Riesgo (P×I) | Nivel |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| Servidor de archivos | Infección por ransomware / Pérdida de datos | 2 | 4 | 8 | Medio |
+| Switch del aula | Fallo eléctrico / Sobretensión | 2 | 3 | 6 | Bajo |
+| Portátil docente | Robo o pérdida del dispositivo | 3 | 3 | 9 | Medio |
+| NAS de copias de seguridad | Ataque de ransomware / Borrado accidental | 2 | 4 | 8 | Medio |
+| Web del centro | Ataque de denegación de servicio (DDoS) / Defacement | 3 | 2 | 6 | Bajo |
+| Credenciales de usuarios | Phishing / Robo de credenciales | 3 | 4 | 12 | Alto |
+
+**Pregunta:** *¿Qué activo tratarías primero y por qué?*  
+Se trataría primero las **Credenciales de usuarios** por presentar un nivel de riesgo Alto (12), ya que el compromiso de acceso permite escalar privilegios y comprometer los demás activos (servidor, NAS, web).
+
+---
+
+## AA2 · Análisis de un incidente — CE a
+
+**Nombre/s:** Álvaro Martín · **Fecha:** 20/10/2026 · **Tiempo:** 25 min
+
+Lee el escenario asignado e identifica los 7 elementos. Recuerda: la vulnerabilidad es interna (se corrige); la amenaza es externa (no se controla).
+
+- **Escenario A:** El servidor web del centro aparece un lunes con la portada modificada por un atacante. El gestor de contenidos (CMS) llevaba dos años sin actualizarse y tenía una vulnerabilidad pública conocida.
+- **Escenario B:** Un docente pierde un pendrive, sin cifrar, con las notas y datos personales del alumnado. Cualquiera que lo encuentre puede leer su contenido.
+
+| Elemento | Tu respuesta |
+| :--- | :--- |
+| **Activo** | Pendrive con notas y datos personales del alumnado (Escenario B) |
+| **Amenaza** | Pérdida o extravío físico del dispositivo |
+| **Vulnerabilidad** | Ausencia de cifrado en el dispositivo extraíble |
+| **Incidente** | Extravío de soporte físico con información confidencial y de carácter personal |
+| **Impacto** | Brecha de seguridad de datos personales, incumplimiento normativo (RGPD) y pérdida de privacidad |
+| **Riesgo** | Alto debido a la exposición de datos personales sin cifrar |
+| **Salvaguarda** | Cifrado obligatorio de soportes extraíbles y políticas de gestión de dispositivos |
+
+---
+
+## AA3 · Clasificar medidas de seguridad — CE b
+
+**Nombre/s:** Álvaro Martín · **Fecha:** 20/10/2026 · **Tiempo:** 25 min
+
+Clasifica cada medida en dos ejes: física / lógica y activa / pasiva. Añade una justificación breve. Algunas admiten debate: anótalo.
+
+| # | Medida | Física / Lógica | Activa / Pasiva | Justificación |
+| :---: | :--- | :--- | :--- | :--- |
+| 1 | SAI | Física | Pasiva | Equipo físico que mitiga fallos de alimentación sin intervenir activamente en el tráfico. |
+| 2 | RAID | Lógica / Física | Pasiva | Tolerancia a fallos de hardware mediante redundancia de datos. |
+| 3 | Cortafuegos | Lógica | Activa | Analiza y filtra el tráfico de red en tiempo real bloqueando conexiones no autorizadas. |
+| 4 | Antivirus | Lógica | Activa | Monitorea y neutraliza amenazas de software maligno en ejecución. |
+| 5 | Cifrado de disco | Lógica | Pasiva | Protege la confidencialidad de los datos almacenados en caso de acceso no autorizado. |
+| 6 | Vigilante de seguridad | Física | Activa | Interviene presencialmente para prevenir o responder a intrusiones físicas. |
+| 7 | Copia de seguridad | Lógica | Pasiva | Permite la recuperación de la información tras un incidente informático. |
+| 8 | Control de acceso al CPD (tarjeta) | Física | Pasiva | Restringe el acceso físico a instalaciones críticas mediante validación mecánica/electrónica. |
+| 9 | IDS/IPS | Lógica | Activa | Detecta y/o bloquea patrones de tráfico malicioso en la red en tiempo real. |
+| 10 | Política de contraseñas | Lógica | Pasiva | Establece reglas organizativas sobre la fortaleza de claves de acceso. |
+| 11 | Actualización de software (parches) | Lógica | Activa | Elimina vulnerabilidades conocidas en el software mediante la aplicación de parches. |
+| 12 | Sistema de extinción de incendios | Física | Activa / Pasiva | Mitiga o elimina incendios en instalaciones físicas para proteger el equipamiento. |
+| 13 | Formación de usuarios | Física | Pasiva | Reduce la probabilidad de errores humanos e ingeniería social. |
+| 14 | Videovigilancia (CCTV) | Física | Pasiva | Disuade y registra eventos de seguridad en las instalaciones. |
+| 15 | Plan de recuperación ante desastres | Lógica | Pasiva | Guía de actuación para restaurar las operaciones tras una contingencia grave. |
+
+---
+
+## AA4 · Clasificar vulnerabilidades — CE c
+
+**Objetivo (CE c):** clasificar un conjunto de vulnerabilidades por tipología y origen, y puntuar una con CVSS.  
+**Duración:** ~45–50 min · **Agrupamiento:** parejas · **Entregable:** ficha cumplimentada.
+
+### Parte 1 — Clasificación (tabla de doble entrada)
+
+Clasificar cada vulnerabilidad de la lista en tipología (`técnica` / `humana` / `física`) y origen (`diseño` / `implementación` / `configuración` / `formación` / `procedimiento` / `ambiental o acceso físico`), y proponer una salvaguarda.
+
+Lista propuesta (15 ítems):
+1. Inyección SQL en el formulario de acceso de una web.
+2. XSS reflejado en el buscador del portal.
+3. Router con las credenciales por defecto (`admin`/`admin`) sin cambiar.
+4. Servidor con OpenSSL sin actualizar (CVE conocida publicada).
+5. Puerto de administración (SSH/RDP) accesible desde Internet.
+6. Un empleado reutiliza la misma contraseña en varios servicios.
+7. Contraseña apuntada en un post-it pegado al monitor.
+8. CPD sin sistema de extinción de incendios.
+9. Sala de servidores con la puerta abierta, sin control de acceso.
+10. Carpeta con datos sensibles con permisos `777`.
+11. La organización no tiene política de copias de seguridad.
+12. No se dan de baja las cuentas de los empleados que causan baja.
+13. Desbordamiento de búfer en un servicio escrito en C.
+14. La aplicación transmite credenciales por HTTP (sin TLS).
+15. Personal que abre adjuntos de correos sin verificar el remitente.
+
+### Parte 2 — Puntuación CVSS
+
+Elegir una vulnerabilidad técnica (p. ej. la nº 1) y construir su vector en la calculadora oficial CVSS v4.0 (`first.org/cvss/calculator/4.0`). Anotar el vector, la nota y la banda de severidad, y justificar dos métricas Base (p. ej. por qué `AV:N` y `PR:N`). Discusión final: ¿cambiaría la prioridad si esa web fuera interna y sin datos personales? → introducción a las métricas *Environmental*.
+
+### Ficha cumplimentada (alumnado)
+
+**Nombre/s:** Álvaro Martín · **Fecha:** 20/10/2026
+
+#### Parte 1. Completa la tabla para los 15 ítems
+
+| # | Tipología (técnica/humana/física) | Origen | Salvaguarda propuesta |
+| :---: | :--- | :--- | :--- |
+| 1 | Técnica | Diseño / Implementación | Uso de consultas preparadas (*Prepared Statements*) y validación de entradas |
+| 2 | Técnica | Implementación | Sanitización y codificación de salidas de datos HTML/JavaScript |
+| 3 | Técnica | Configuración | Cambiar las credenciales predeterminadas por una clave robusta en el primer uso |
+| 4 | Técnica | Procedimiento / Mantenimiento | Gestión de parches y actualización inmediata del software crítico |
+| 5 | Técnica | Configuración | Restringir acceso a puertos de administración mediante cortafuegos/VPN y bastionado |
+| 6 | Humana | Formación / Procedimiento | Implantar gestores de contraseñas y política de claves únicas |
+| 7 | Humana / Física | Procedimiento / Acceso físico | Política de mesa limpia y concienciación en seguridad física |
+| 8 | Física | Ambiental / Diseño | Instalación de sistema automático de extinción por gas inocuo |
+| 9 | Física | Acceso físico / Procedimiento | Control de acceso con cerradura electrónica/tarjeta y registros de entrada |
+| 10 | Técnica | Configuración | Aplicar el principio de mínimo privilegio asignando permisos restringidos (ej. `750` / `640`) |
+| 11 | Humana / Org. | Procedimiento | Definir y documentar una política oficial de copias de seguridad (regla 3-2-1) |
+| 12 | Humana / Org. | Procedimiento | Procedimiento automatizado de *offboarding* y deshabilitación de cuentas en IAM/AD |
+| 13 | Técnica | Implementación / Diseño | Uso de lenguajes seguros o verificación estricta de límites en buffers (compiladores con depuración) |
+| 14 | Técnica | Configuración / Diseño | Implementar protocolos seguros HTTPS/TLS y cabecera HSTS |
+| 15 | Humana | Formación | Plan de concienciación sobre phishing y filtrado antispam en correo |
+
+#### Parte 2. Vulnerabilidad elegida
+
+- **N.º:** 1 (Inyección SQL en el formulario de acceso de una web)
+- **Vector CVSS v4.0:** `CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N`
+- **Nota:** `9.3` · **Banda de severidad:** Crítica
+- **Justifica dos métricas Base:** `AV:N` (*Network*) porque la vulnerabilidad es explotable remotamente a través de Internet sin acceso previo; `PR:N` (*Privileges Required*) porque cualquier usuario no autenticado puede enviar cargas maliciosas en el formulario.
+- **¿Cambiaría la prioridad en otro contexto? ¿Por qué?** Sí, si la aplicación estuviera aislada en una red interna sin datos personales ni críticos, la métrica *Environmental* ajustaría el impacto a un nivel inferior, reduciendo la severidad efectiva para priorizar parches en servicios expuestos a Internet.
+
+---
+
+## AA5 · Ingeniería social — CE d
+
+**Nombre/s:** Álvaro Martín · **Fecha:** 20/10/2026 · **Tiempo:** 25 min
+
+Para cada caso, identifica la técnica, dos señales de alerta y una contramedida.
+
+- **Caso A:** Correo del "banco" avisando de un acceso sospechoso; pide entrar ya por un enlace para "verificar la cuenta".
+- **Caso B:** Llamada del "soporte informático del centro": necesita tu usuario y contraseña para "arreglar tu correo antes de que se bloquee".
+- **Caso C:** SMS de una "empresa de paquetería": tienes un envío retenido; paga una pequeña tasa en este enlace.
+- **Caso D:** Aparece en el aparcamiento un USB etiquetado "Nóminas 2026".
+
+| Caso | Técnica | Señales de alerta | Contramedida |
+| :---: | :--- | :--- | :--- |
+| A | Phishing | Urgencia artificial; enlace sospechoso/diferente al dominio oficial. | No hacer clic; verificar directamente en la app/web oficial o por teléfono institucional. |
+| B | Vishing (Phishing de voz) | Petición no solicitada de credenciales; coacción con bloqueo inminente. | Ningún soporte legítimo pide claves; colgar y llamar a la extensión oficial TIC. |
+| C | Smishing (Phishing vía SMS) | Enlace acortado/extraño; solicitud de cobro en un envío imprevisto. | Ignorar el mensaje y consultar el seguimiento directamente en la web del transportista. |
+| D | Baiting (Gancho) | Soporte físico abandonado en lugar público; etiqueta llamativa/provocativa. | No conectar nunca dispositivos desconocidos; entregarlo al departamento de seguridad. |
+
+**Pregunta:** *¿Qué tienen en común todos?*  
+Explotan el factor humano manipulando emociones como el miedo, la urgencia, la curiosidad o la confianza para eludir controles técnicos.
+
+---
+
+## AA6 · Biometría: ventajas y límites — CE f
+
+**Nombre/s:** Álvaro Martín · **Fecha:** 20/10/2026 · **Tiempo:** 20 min
+
+> **Conceptos previos:** `FAR` (tasa de falsa aceptación): aceptar a un impostor. `FRR` (tasa de falso rechazo): rechazar al usuario legítimo. Ajustar el umbral para bajar una sube la otra.
+
+| Ventajas | Limitaciones / riesgos |
+| :--- | :--- |
+| Comodidad (no requiere memorizar claves); dificultad de suplantación directa. | Imposibilidad de cambiar el dato si se compromete; falsos positivos/negativos (FAR/FRR). |
+| Mayor rapidez en la autenticación e identificación del usuario. | Posibles problemas de aceptación por privacidad o motivos religiosos/culturales. |
+
+- **Dato biométrico y RGPD:** Porque es una categoría especial de dato personal e irrevocable; su filtrado supone un riesgo de discriminación e identidad permanente para la persona.
+- **Toma de postura (2–3 líneas):** La usaría como factor combinado (MFA) junto con algo que se sabe (contraseña) o se tiene (token), ya que ningún sistema biométrico es 100 % infalible ante falsos rechazos o ataques de reproducción.
+
+---
+
+## AA7 · Criptografía en reposo y en tránsito — CE g
+
+**Nombre/s:** Álvaro Martín · **Fecha:** 20/10/2026 · **Tiempo:** 50–60 min  
+**Material:** dos usuarios (o dos VM Linux en red interna), `gnupg`, `openssl`, Wireshark o `tshark`, `openssh-client` / `openssh-server`. Ámbito: solo máquinas propias o del aula. Teoría: apuntes §10 y §10.8.
+
+### Parte 1 · GnuPG: almacenamiento y envío
+
+- Genera tu par de claves (`gpg --full-generate-key`, caducidad de 1 año) y anota tu huella: `gpg --list-keys --fingerprint`.
+- Simétrico: `gpg --symmetric --cipher-algo AES256 informe.txt` y descífralo. ¿Qué clave usa cada extremo?
+- Exporta tu clave pública (`gpg --armor --export tu@correo > pub_tuyo.asc`), intercámbiala con un compañero e impórtala (`gpg --import`). Verifica su huella por voz antes de confiar en ella.
+- Asimétrico (envío): cifra para tu compañero (`gpg --encrypt --armor --recipient su@correo informe.txt`), envíaselo y que lo descifre (`gpg --decrypt`).
+- Firma: `gpg --detach-sign --armor informe.txt`; el compañero ejecuta `gpg --verify informe.txt.asc informe.txt`. Cambia un solo byte del fichero y repite la verificación.
+
+### Parte 2 · TLS: inspeccionar el canal
+
+- Consulta el certificado de una web:
+  ```bash
+  openssl s_client -connect <dominio>:443 -servername <dominio> </dev/null | openssl x509 -noout -subject -issuer -dates -fingerprint -sha256
+  ```
+- Con Wireshark (o `tshark`), captura mientras abres esa web con `https://`. Filtra `tls.handshake.type == 1` (ClientHello) y `== 2` (ServerHello). Anota: versión de TLS, *cipher suite* elegida, nombre del servidor (SNI) y el certificado.
+- Comprueba que los paquetes *Application Data* no muestran el contenido.
+- Contraste: captura una página servida por HTTP (p. ej. un Apache sin TLS en una VM del aula) y usa *Follow TCP stream*. ¿Qué se lee ahora?
+
+### Parte 3 · SSH con par de claves
+
+- `ssh-keygen -t ed25519`, `ssh-copy-id usuario@servidor` y accede sin contraseña.
+- En el primer acceso anota la huella del servidor y compárala con la real (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` en el servidor). Localiza la entrada en `~/.ssh/known_hosts`.
+- En el servidor del laboratorio (con otra sesión abierta por seguridad) pon `PasswordAuthentication no` en `sshd_config`, recarga el servicio y comprueba que ya no admite contraseña.
+
+### Cierre
+
+| Aspecto | En reposo | En tránsito |
+| :--- | :--- | :--- |
+| **Mecanismo usado en esta actividad** | Cifrado simétrico (GnuPG AES256) | TLS / SSH / GnuPG asimétrico |
+| **Amenaza que cubre** | Acceso no autorizado a archivos almacenados o soporte físico robado | Intercepción, modificación e inspección del tráfico en red (*Eavesdropping* / MitM) |
+| **Amenaza que no cubre** | Compromiso del equipo mientras está encendido y la clave cargada en memoria | Vulnerabilidades en los extremos (*endpoint*) o ingeniería social previa |
+
+**Cuestiones:**
+1. Se cifra con la clave pública del destinatario para que solo él (poseedor de la privada) pueda descifrarlo; se firma con la privada del emisor para garantizar autenticidad e indiscutibilidad mediante la verificación pública con su clave.
+2. Riesgo de ataque *Man-in-the-Middle* (MitM), confiando en la clave de un suplantador y enviándole información confidencial cifrada.
+3. En HTTP ve las cabeceras, peticiones, cookies y contraseñas en texto claro; en HTTPS ve solo las direcciones IP de origen y destino, puerto y el SNI (nombre del servidor), permaneciendo el contenido cifrado.
+4. Usa cifrado asimétrico para la autenticación e intercambio seguro de una clave de sesión, y simétrico para la transferencia de datos por su mayor eficiencia y rendimiento computacional.
+
+> **Entregable:** capturas de cada parte (huellas, handshake, verificación de firma, fallo de verificación tras alterar el fichero) y respuestas a las cuestiones.
+
+---
+
+## AA8 · Diseño de protección perimetral — CE h
+
+**Nombre/s:** Álvaro Martín · **Fecha:** 20/10/2026 · **Tiempo:** 30 min
+
+**Escenario:** Pyme con: servidor web/correo público, servidores internos (ficheros, BD), puestos de empleados, wifi de invitados y personal en teletrabajo.
+
+Dibuja el esquema de red (a mano o en herramienta) colocando y conectando los elementos. Justifica cada capa en la tabla (principio de defensa en profundidad):
+
+| Elemento | Función | Qué protege / de qué |
+| :--- | :--- | :--- |
+| Router / cortafuegos frontera | Filtrado de paquetes e inspección del tráfico de red externo. | Red interna de accesos externos directos no autorizados. |
+| DMZ (web/correo) | Aislamiento de servicios públicos expuestos. | Servidores internos si los servicios públicos resultan comprometidos. |
+| Segmentación en VLAN | División lógica de la red interna por departamentos. | Movimiento lateral no autorizado de amenazas dentro de la LAN. |
+| IDS/IPS | Análisis de patrones de intrusión y firma de ataques. | Ataques conocidos, malware y escaneos maliciosos. |
+| VPN (teletrabajo) | Canal cifrado y autenticado para clientes remotos. | Intercepción de credenciales e información en redes públicas. |
+| Red de invitados aislada | Acceso exclusivo a Internet sin acceso a la LAN. | Infección o accesos no deseados desde dispositivos no corporativos. |
+
+**Pregunta:** *¿Por qué el servidor web va en la DMZ y no en la LAN interna?*  
+El servidor web va en la DMZ para evitar que un atacante que logre comprometer la aplicación web pueda acceder de forma directa e irrestricta a la red local sensible (LAN) y sus bases de datos.
+
+---
+
+## AA9 · Fases del análisis forense — CE i
+
+**Nombre/s:** Álvaro Martín · **Fecha:** 20/10/2026 · **Tiempo:** 20 min
+
+Numera del 1 al 9 las fases en su orden correcto:
+1. Cumplimiento legal y ético
+2. Estudio inicial (asegurar la escena)
+3. Identificación de evidencias (inventario)
+4. Preservación de evidencias
+5. Adquisición de datos (copia bit a bit)
+6. Análisis de la evidencia
+7. Análisis de malware
+8. Recuperación de datos
+9. Documentación y reporte
+
+**Cadena de custodia:** Es el registro cronológico e ininterrumpido que documenta el hallazgo, custodia, control, transferencia y análisis de las evidencias. Una mala manipulación puede provocar la contaminación de la prueba o falta de veracidad, invalidándola legalmente en un proceso judicial.
+
+**Relaciona cada fin del análisis forense con un ejemplo (`preventivo` / `correctivo` / `probatorio` / `auditor`):**
+- **Preventivo:** Identificar vulnerabilidades antes de que ocurra un ataque.
+- **Correctivo:** Determinar la causa raíz para aplicar parches tras un incidente.
+- **Probatorio:** Obtener evidencias válidas para un proceso judicial.
+- **Auditor:** Evaluar el grado de cumplimiento de normativas de seguridad.
+
+**Caso práctico:** Un lunes, el portátil del jefe de administración muestra una nota de rescate y varios documentos cifrados. Está encendido y conectado a la red del centro.
+- **(a) ¿Qué haces en los primeros minutos y qué no harías?** Desconectar inmediatamente el cable de red/Wi-Fi. No apagar ni reiniciar el equipo para no perder la memoria RAM volátil.
+- **(b) ¿Qué copias tomas y en qué orden de volatilidad?** Extraer la memoria RAM en caliente y luego realizar una copia bit a bit del almacenamiento.
+- **(c) ¿Cómo demuestras que la copia es fiel al original?** Mediante el cálculo y comparación de valores hash (SHA-256) antes y después del duplicado.
+- **(d) ¿Qué anotarías en la cadena de custodia?** Registro con fecha, hora, identidad del custodio, acción realizada y hash verificado de la imagen creada.
+
+---
+
+# Parte B · Prácticas de laboratorio
+
+## P1 · Directivas de seguridad local en Windows (CE e)
+
+**Objetivo:** aplicar una política de contraseñas y de bloqueo, y habilitar la auditoría de accesos.  
+Abrir *Directiva de seguridad local* (`secpol.msc`) → *Directivas de cuenta*.
+
+### 1) Directiva de contraseñas
+
+| Requisito | Directiva | Valor |
+| :--- | :--- | :--- |
+| Longitud mínima 8 | Longitud mínima de la contraseña | 8 |
+| 3 de 5 grupos + no contener nombre de cuenta | La contraseña debe cumplir los requisitos de complejidad | Habilitada |
+| Actualizar cada mes | Vigencia máxima de la contraseña | 30 días |
+
+La directiva de complejidad de Windows exige exactamente: caracteres de al menos 3 de 5 grupos (mayúsculas, minúsculas, dígitos, símbolos, otros caracteres Unicode) y que no contenga 3 o más caracteres consecutivos del nombre de cuenta.
+
+![Política de contraseñas y bloqueo en Windows](./capturas/01_p1_politica_contrasenas_windows.png)
+
+### 2) Directiva de bloqueo de cuenta
+
+| Requisito | Directiva | Valor |
+| :--- | :--- | :--- |
+| Bloquear a los 3 intentos | Umbral de bloqueo de la cuenta | 3 intentos |
+| Durante 15 min | Duración del bloqueo de cuenta | 15 min |
+| Ventana de conteo | Restablecer contador tras | 15 min |
+
+### 3) Auditoría de accesos
+
+*Directivas locales* → *Directiva de auditoría* → *Auditar sucesos de inicio de sesión* → marcar **Correcto** y **Erróneo**.  
+Luego provocar inicios de sesión fallidos y correctos y revisar en *Visor de eventos* (`eventvwr.msc`) → *Registros de Windows* → *Seguridad* los eventos **4624** (inicio correcto) y **4625** (inicio fallido).
+
+> **Evidencias a entregar:** capturas de (a) cada directiva configurada, (b) el mensaje de rechazo al intentar una contraseña que no cumple complejidad/longitud, (c) el mensaje de cuenta bloqueada tras 3 fallos, y (d) los eventos 4624/4625 en el Visor.
+
+![Auditoría de eventos 4624 y 4625 en Windows](./capturas/02_p1_auditoria_eventos_windows.png)
+
+---
+
+## P2 · Política de contraseñas en Linux con PAM (CE e)
+
+**Objetivo:** replicar en Linux (Ubuntu/Debian) la misma política. Se usan tres piezas: `pwquality` (complejidad), `login.defs`/`chage` (caducidad) y `faillock` (bloqueo por intentos).
+
+> **Actualización:** en Ubuntu/Debian actuales se usa `pam_pwquality` (no `pam_cracklib`) y `pam_faillock` (no `pam_tally2`, eliminado).
+
+### 1) Complejidad — `pwquality`
+
+Instalar el paquete necesario:
+```bash
+sudo apt update && sudo apt install libpam-pwquality
+```
+
+Editar `/etc/security/pwquality.conf` (o la línea PAM en `/etc/pam.d/common-password`):
+```ini
+# /etc/security/pwquality.conf
+minlen = 8        # longitud mínima
+minclass = 3      # al menos 3 clases (mayús, minús, dígitos, otros)
+usercheck = 1     # rechaza contraseñas que contengan el nombre de usuario
+maxrepeat = 3     # evita repeticiones tipo 'aaaa'
+difok = 3         # nº mínimo de caracteres distintos respecto a la anterior
+enforce_for_root  # aplica también a root
+```
+
+Línea equivalente en `/etc/pam.d/common-password`:
+```text
+password requisite pam_pwquality.so retry=3 minlen=8 minclass=3 usercheck=1 enforce_for_root
+password [success=1 default=ignore] pam_unix.so obscure use_authtok try_first_pass yescrypt
+```
+
+### 2) Caducidad mensual — `login.defs` / `chage`
+
+Para usuarios nuevos, configurar en `/etc/login.defs`:
+```text
+PASS_MAX_DAYS 30
+```
+
+Para usuarios existentes y comprobación:
+```bash
+sudo chage -M 30 usuario
+chage -l usuario
+```
+
+### 3) Bloqueo tras 3 intentos, 15 min — `faillock`
+
+Configurar en `/etc/security/faillock.conf`:
+```ini
+deny = 3
+unlock_time = 900 # 15 min = 900 s
+```
+
+Añadir en `/etc/pam.d/common-auth`:
+```text
+auth required pam_faillock.so preauth silent deny=3 unlock_time=900
+auth [default=die] pam_faillock.so authfail deny=3 unlock_time=900
+account required pam_faillock.so
+```
+
+Gestión y comprobación:
+```bash
+faillock --user usuario           # ver intentos fallidos
+sudo faillock --user usuario --reset # desbloquear manualmente
+```
+
+### 4) Comprobar la política
+
+Con el comando `passwd`, intentar contraseñas que no cumplan la directiva y capturar cada mensaje de aviso. Después, provocar 3 inicios fallidos consecutivos y comprobar el bloqueo de la cuenta.
+
+### 5) Monitorización de accesos
+
+Los intentos se registran en `/var/log/auth.log`:
+```bash
+sudo grep -iE "authentication failure|Failed password|invalid user" /var/log/auth.log
+lastb # lista de inicios de sesión fallidos
+```
+
+> **Evidencias:** capturas de cada mensaje de rechazo de `passwd`, del bloqueo por `faillock`, y de las líneas de `auth.log`.
+
+---
+
+## P3 · Cifrado de una carpeta con eCryptfs (CE g · optativa)
+
+> **Optativa.** La práctica principal de cifrado en reposo es P9 (LUKS); P3 se mantiene como contraste o refuerzo de trabajo autónomo.
+
+**Objetivo:** cifrar la carpeta de datos del usuario para que, ante robo/pérdida del equipo o arranque con Live CD, los datos sean ilegibles.
+
+```bash
+sudo apt install ecryptfs-utils
+# Crear carpeta cifrada privada (~/Private)
+ecryptfs-setup-private
+```
+
+Cerrar sesión y volver a entrar; montar/desmontar con:
+```bash
+ecryptfs-mount-private
+ecryptfs-umount-private
+```
+
+Para cifrar el directorio personal completo de un usuario existente:
+```bash
+sudo ecryptfs-migrate-home -u usuario
+```
+
+> **Evidencia:** mostrar que, con la carpeta desmontada (o vista desde otro sistema), el contenido aparece cifrado; y que montada es legible.
+
+---
+
+## P4 · Recuperación de credenciales: por qué la longitud importa (CE g)
+
+**Trabajo autónomo guiado.** Solo en VM propias del laboratorio. El objetivo es evidenciar la debilidad de contraseñas cortas/simples y la fortaleza del cifrado y la longitud.
+
+### A) Windows 7 — Ophcrack (LiveCD, tablas rainbow)
+
+- En una VM de Windows 7, poner contraseñas cortas y simples a los usuarios. Apagar.
+- Arrancar desde el LiveCD de Ophcrack (`ophcrack.sourceforge.net`) en modo gráfico automático. Ophcrack lee los hashes de `C:\Windows\System32\Config` y los ataca con tablas rainbow y diccionario.
+- Repetir cambiando una contraseña recuperada por otra larga, con espacios y caracteres especiales.
+
+### B) Linux — John the Ripper sobre `/etc/shadow`
+
+En Ubuntu, revisar `/etc/shadow` (solo root): la 2.ª columna es el hash. El prefijo indica el algoritmo: `$1$` = MD5, `$5$` = SHA-256, `$6$` = SHA-512, `$y$` = yescrypt.
+
+```bash
+# Combinar passwd y shadow
+sudo unshadow /etc/passwd /etc/shadow > crackme.txt
+
+# Ataques
+john --single crackme.txt                                   # reglas simples + nombre
+john --wordlist=/usr/share/wordlists/rockyou.txt crackme.txt # diccionario
+john --incremental crackme.txt                             # fuerza bruta
+john --show crackme.txt                                    # ver resultados
+```
+
+> **Conclusión:** documentar cuánto tarda cada tipo de contraseña. Entrega en PDF con capturas del proceso y conclusiones sobre longitud/complejidad.
+
+---
+
+## P5 · Integridad y anti-rootkit: SFC, DISM y rkhunter — CE a
+
+**Modalidad:** se inicia en clase (1 h); los logs y el informe se completan como trabajo autónomo.
+
+### 1. ¿Qué es y cómo funciona un ROOTKIT?
+
+Un rootkit es un conjunto de herramientas de software malicioso diseñado para obtener y mantener acceso privilegiado (*root*/administrador) a un sistema ocultando su propia presencia y la de otros componentes. Su rasgo definitorio es el sigilo: manipula lo que el SO y las herramientas de administración "ven".
+
+- **Rootkit de espacio de usuario (*userland*):** sustituye o "parchea" binarios y bibliotecas del sistema (`ls`, `ps`, `netstat`). Es el más sencillo de detectar.
+- **Rootkit de kernel (nivel núcleo):** se carga como módulo/driver y modifica estructuras internas del kernel. La detección "desde dentro" es poco fiable.
+- **Bootkit / rootkit de firmware:** se aloja antes del SO (MBR/VBR, UEFI). Persiste tras reinstalar el SO.
+
+### 2. Software libre para combatir rootkits
+
+| Herramienta | Plataforma | Autor / proyecto oficial | Licencia |
+| :--- | :--- | :--- | :--- |
+| rkhunter (Rootkit Hunter) | Linux/UNIX | `rkhunter.sourceforge.net` | GPL |
+| chkrootkit | Linux/UNIX | `chkrootkit.org` | BSD |
+| Lynis | Linux/UNIX | `cisofy.com/lynis` | GPL |
+| ClamAV | Multi | `clamav.net` | GPL |
+| GMER (gratuito) | Windows | `gmer.net` | freeware |
+
+### 3. Comando SFC de Windows
+
+`SFC` (*System File Checker*) examina la integridad de todos los archivos de sistema protegidos de Windows y reemplaza las versiones dañadas por las correctas guardadas en `WinSxS`.
+
+```cmd
+sfc [/scannow] [/verifyonly] [/scanfile=<archivo>] [/verifyfile=<archivo>]
+```
+
+### 4. Práctica SFC (entregable: log)
+
+```cmd
+net stop TrustedInstaller
+del "%WinDir%\Logs\CBS\CBS.log"
+sfc /scannow
+findstr /c:"[SR]" "%WinDir%\Logs\CBS\CBS.log" > "%USERPROFILE%\Desktop\sfc_detalles.txt"
+```
+
+### 5. Comando DISM de Windows
+
+`DISM` (*Deployment Image Servicing and Management*) repara el almacén de componentes (`WinSxS`) del que depende SFC.
+
+```cmd
+DISM /Online /Cleanup-Image /CheckHealth
+DISM /Online /Cleanup-Image /ScanHealth
+DISM /Online /Cleanup-Image /RestoreHealth
+sfc /scannow
+```
+
+### 6. ¿Qué es `rkhunter`? Sintaxis y parámetros (Arch Linux)
+
+`rkhunter` es un script de shell que detecta rootkits, puertas traseras y vulnerabilidades analizando hashes y archivos críticos.
+
+```bash
+sudo pacman -S rkhunter
+sudo rkhunter --propupd
+```
+
+### 7. Práctica `rkhunter` en Ubuntu (entregable: informe)
+
+```bash
+sudo apt update && sudo apt install rkhunter
+sudo rkhunter --update
+sudo rkhunter --propupd
+sudo rkhunter --check --sk --report-warnings-only --logfile "$HOME/informe_rkhunter.log"
+```
+
+### 8. Entrega final
+
+Subir a la plataforma: `sfc_detalles.txt` e `informe_rkhunter.log`.
+
+---
+
+## P6 · Proteger el gestor de arranque GRUB (CE h)
+
+**Objetivo:** impedir la edición de entradas y el acceso a la consola de GRUB sin contraseña.
+
+1. Generar el hash:
+   ```bash
+   grub-mkpasswd-pbkdf2
+   ```
+2. Definir superusuario editando `/etc/grub.d/40_custom`:
+   ```text
+   set superusers="admin"
+   password_pbkdf2 admin grub.pbkdf2.sha512.<hash_generado>
+   ```
+3. Permitir arranque normal sin clave: añadir `--unrestricted` en las líneas `menuentry` de `/etc/grub.d/10_linux`.
+4. Aplicar los cambios:
+   ```bash
+   sudo update-grub
+   ```
+5. **Demostración de bypass con Live CD:** comprobar que con acceso físico y un Live USB se puede eludir la protección si el disco no está cifrado.
+
+---
+
+## P7 · SAI: tipos, dimensionado y monitorización — CE a/b
+
+### 1) Elegir el tipo
+
+| Tipo | Funcionamiento | Tiempo de transferencia | Uso típico |
+| :--- | :--- | :--- | :--- |
+| Offline / standby | Alimenta de la red; conmuta a batería al fallar | Mayor (unos ms) | Equipos no críticos, ofimática |
+| Línea interactiva | Regula tensión con AVR sin pasar a batería | Bajo | Servidores pequeños, pymes |
+| Online / doble conversión | Siempre alimenta desde inversor/batería | Nulo | CPD, equipos críticos |
+
+### 2) Método de dimensionado
+
+1. Sumar el consumo real en vatios (W).
+2. Aplicar un margen de crecimiento (~25 %).
+3. Convertir a potencia aparente: `VA = W / FP` (con `FP ≈ 0,9`).
+
+### 3) Ejercicio: armario de comunicaciones del aula
+
+| Equipo | Consumo real (W) |
+| :--- | :---: |
+| Servidor de ficheros | 300 |
+| NAS de copias | 60 |
+| Switch | 40 |
+| Router/cortafuegos | 30 |
+
+- **a) Carga total:** `300 + 60 + 40 + 30 = 460 W`.
+- **b) Con margen del 25 %:** `460 × 1,25 = 575 W`.
+- **c) Potencia aparente (FP = 0,9):** `575 W / 0,9 ≈ 638,89 VA`.
+- **d) Modelo comercial y tipo de SAI:** Se selecciona un SAI comercial de `750 VA` / `1000 VA`. Tipo: **Línea interactiva** o **Doble conversión (Online)** para garantizar mínimo o nulo tiempo de transferencia a los servidores.
+- **e) Autonomía estimada:** Aproximadamente 10–15 minutos a media carga, suficiente para realizar un apagado controlado.
+
+---
+
+## P8 · Copias de seguridad incrementales con tar — CE a/b
+
+### 1) Preparar el laboratorio
+
+```bash
+mkdir -p ~/lab/{datos,copias,restore} && cd ~/lab
+for i in 1 2 3; do echo v1 > datos/doc$i.txt; done
+```
+
+### 2) Nivel 0: copia completa
+
+```bash
+tar --listed-incremental=copias/datos.snar -czf copias/full.tar.gz datos
+sleep 2
+```
+
+### 3) Primera incremental
+
+```bash
+echo v2 >> datos/doc1.txt
+echo nuevo > datos/doc4.txt
+tar --listed-incremental=copias/datos.snar -czf copias/inc1.tar.gz datos
+sleep 2
+```
+
+### 4) Segunda incremental (con un borrado)
+
+```bash
+rm datos/doc2.txt
+echo v2 >> datos/doc3.txt
+tar --listed-incremental=copias/datos.snar -czf copias/inc2.tar.gz datos
+```
+
+### 5) Restaurar la cadena y verificar
+
+```bash
+for f in full inc1 inc2; do tar --listed-incremental=/dev/null -xzf copias/$f.tar.gz -C restore; done
+diff -r datos restore/datos && echo "Sin diferencias"
+```
+
+### 6) Integridad con hashes
+
+```bash
+cd copias
+sha256sum *.tar.gz > SHA256SUMS
+sha256sum -c SHA256SUMS
+```
+
+![Verificación de copias incrementales con tar y hashes SHA-256](./capturas/03_p8_copias_tar_sha256.png)
+
+---
+
+## P9 · Cifrado de volúmenes con LUKS (CE g)
+
+### 0. Fundamentos
+
+| Pieza | Dónde vive | Qué hace |
+| :--- | :--- | :--- |
+| `dm-crypt` | Kernel (*device mapper*) | Cifra y descifra sectores al vuelo. No guarda nada en disco. |
+| `LUKS` | Formato en disco | Cabecera estándar que guarda los parámetros y la clave maestra. |
+| `cryptsetup` | Espacio de usuario | Lee la cabecera LUKS, obtiene la clave maestra y configura `dm-crypt`. |
+
+### 1. Crear el contenedor y leer la cabecera
+
+```bash
+sudo parted -s /dev/sdb mklabel gpt mkpart datos 1MiB 100%
+sudo cryptsetup luksFormat --type luks2 /dev/sdb1
+sudo cryptsetup luksDump /dev/sdb1
+sudo cryptsetup open /dev/sdb1 datos_cifrados
+sudo pvcreate /dev/mapper/datos_cifrados
+sudo vgcreate vg_seguro /dev/mapper/datos_cifrados
+sudo lvcreate -L 1G -n lv_proyectos vg_seguro
+sudo mkfs.ext4 /dev/vg_seguro/lv_proyectos
+sudo mkdir -p /srv/proyectos
+sudo mount /dev/vg_seguro/lv_proyectos /srv/proyectos
+```
+
+![Creación y montaje del volumen cifrado con LUKS y LVM](./capturas/04_p9_luks_volumen_montaje.png)
+
+### 3. Gestión de Claves
+
+Añadir Passphrase B (slot 1):
+```bash
+sudo cryptsetup luksAddKey /dev/sdb1
+```
+
+Añadir Keyfile (slot 2):
+```bash
+sudo install -d -m 700 /etc/cryptsetup-keys.d
+sudo dd if=/dev/urandom of=/etc/cryptsetup-keys.d/datos_cifrados.key bs=64 count=1
+sudo chmod 400 /etc/cryptsetup-keys.d/datos_cifrados.key
+sudo cryptsetup luksAddKey /dev/sdb1 /etc/cryptsetup-keys.d/datos_cifrados.key
+```
+
+Copia de seguridad de la cabecera:
+```bash
+sudo cryptsetup luksHeaderBackup /dev/sdb1 --header-backup-file /root/sdb1-cabecera.img
+```
+
+![Gestión de claves y copia de seguridad de cabecera LUKS](./capturas/05_p9_luks_claves_cabecera.png)
+
+### 4. Arranque y Desbloqueo
+
+En `/etc/crypttab`:
+```text
+datos_cifrados UUID=<uuid_de_sdb1> /etc/cryptsetup-keys.d/datos_cifrados.key luks,nofail
+```
+
+En `/etc/fstab`:
+```text
+/dev/mapper/vg_seguro-lv_proyectos /srv/proyectos ext4 defaults,nofail 0 2
+```
+
+![Configuración de /etc/crypttab y /etc/fstab](./capturas/06_p9_crypttab_fstab.png)
+
+![Verificación de arranque y desbloqueo automático LUKS](./capturas/07_p9_arranque_desbloqueo.png)
+
+### Rúbrica de evaluación P9
+
+| Criterio | Peso |
+| :--- | :---: |
+| Volumen creado, pila correcta y verificada (partes 1 y 2) | 25 % |
+| Gestión de credenciales y recuperación de cabecera (parte 3) | 25 % |
+| Arranque con passphrase y con keyfile funcionando (parte 4) | 20 % |
+| Cuestiones, con especial peso de C6, C9 y C10 | 30 % |
+
+---
+
+# Parte C · Anexo docente
+
+## C.1 Secuenciación por sesiones (16 h)
+
+| Ses. | h | Bloque | Contenido | Actividad / práctica | CE |
+| :---: | :---: | :--- | :--- | :--- | :--- |
+| 1 | 1 | 0. Presentación | ¿Por qué/qué proteger?, proceso de protección; RA/CE | Diagnóstico inicial | — |
+| 2–3 | 2 | 1. Conceptos y CIDAN | Confidencialidad, integridad, disponibilidad, autenticación, no repudio; activo, amenaza, vulnerabilidad, riesgo | AA1, AA2, AA4 | a, c |
+| 4 | 1 | 2. Física / lógica | Barreras físicas y lógicas; medidas preventivas/reactivas | AA3 | b |
+| 5 | 1 | 3. Seguridad pasiva I: SAI | Tipos, dimensionado W→VA, autonomía, monitorización | P7 | a, b |
+| 6 | 1 | 4. Seguridad pasiva II: copias | Completa, incremental y diferencial; regla 3-2-1; `tar` y `.snar` | P8 | a, b |
+| 7 | 1 | 5. Ingeniería social | Phishing, spear phishing, smishing, vishing, baiting | AA5 | d |
+| 8–9 | 2 | 6. Control de acceso | Políticas de contraseñas; PAM; biometría | P1, P2, AA6 | e, f |
+| 10 | 1 | 7. Integridad y anti-rootkit | Rootkits; SFC y DISM (Windows); `rkhunter` (Linux) | P5 | a |
+| 11 | 1 | 8. Criptografía aplicada | Cifrado simétrico/asimétrico; hash; GnuPG, TLS, SSH | AA7 | g |
+| 12–13 | 2 | 9. Cifrado de volúmenes | `dm-crypt`, LUKS, keyslots, cabecera, `crypttab` | P9 | g |
+| 14 | 1 | 10. Perímetro y arranque | Cortafuegos, DMZ, VLAN, VPN; protección de GRUB | AA8, P6 | h |
+| 15 | 1 | 11. Análisis forense | Fases del análisis forense; cadena de custodia | AA9 | i |
+| 16 | 1 | 12. Evaluación | Prueba práctica / teórica global del RA1 | Examen UT1 | todos |
