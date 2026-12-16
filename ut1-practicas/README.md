@@ -536,6 +536,8 @@ Para cifrar todo el `$HOME` de un usuario existente (debe ejecutarse desde otro 
 sudo ecryptfs-migrate-home -u usuario
 ```
 
+![Ejemplo de configuración y flujo de eCryptfs en nano](./capturas/17_p3_ecryptfs_conf_nano.png)
+
 ---
 
 ## P4 · Recuperación de credenciales: por qué la longitud importa (CE g)
@@ -577,6 +579,8 @@ john --show crackme.txt                                    # ver resultados
 | Corta solo minúsculas (6 car.) | `carlos` | Cae en segundos por diccionario o fuerza bruta. |
 | Corta con número final (8 car.) | `Madrid24` | Cae rápidamente con diccionario + reglas (`--rules`). |
 | Larga con mezcla y símbolos (≥ 14 car.) | `C4fe_Largo!2026#` | Inviable por fuerza bruta y ausente en diccionarios; cada carácter añadido multiplica exponencialmente el espacio de búsqueda. |
+
+![Ejemplo de prefijos de /etc/shadow y comandos de John the Ripper en nano](./capturas/18_p4_shadow_hashes_nano.png)
 
 ---
 
@@ -634,6 +638,8 @@ DISM /Online /Cleanup-Image /ScanHealth
 DISM /Online /Cleanup-Image /RestoreHealth
 sfc /scannow
 ```
+
+![Secuencia de comandos DISM y SFC en Windows](./capturas/19_p5_sfc_dism_cmd_nano.png)
 
 ### 6. ¿Qué es `rkhunter`? Sintaxis y parámetros (Arch Linux)
 
@@ -787,14 +793,6 @@ sudo chroot /mnt passwd root
 ### 4) Monitorización y apagado controlado
 
 Un SAI sin monitorización solo aguanta unos minutos hasta agotar la batería y provoca igualmente un apagado brusco. Para evitarlo se conecta el SAI al servidor por **USB** o **RS-232** y se configura el apagado automático:
-
-```mermaid
-flowchart LR
-    RED["Red eléctrica 230 V"] --> SAI["SAI Riello iDialog (batería + inversor)"]
-    SAI -- "Alimentación protegida" --> SRV["Servidor / Armario de comunicaciones"]
-    SAI -- "Cable USB / RS-232 (telemetría)" --> MON["PowerShield / NUT (upsmon)"]
-    MON -- "Batería < 20 % o < 5 min" --> SHUT["Apagado controlado del SO"]
-```
 
 #### Opción A · Software del fabricante (SAI Riello iDialog + PowerShield en el aula)
 1. Conectar el cable USB del SAI Riello iDialog al equipo y comprobar que el sistema lo detecta.
