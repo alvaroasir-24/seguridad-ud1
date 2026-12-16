@@ -632,23 +632,75 @@ Subir a la plataforma: `sfc_detalles.txt` e `informe_rkhunter.log`.
 
 ## P6 · Proteger el gestor de arranque GRUB (CE h)
 
-**Objetivo:** impedir la edición de entradas y el acceso a la consola de GRUB sin contraseña.
+**Objetivo:** impedir la edición de entradas y el acceso a la consola de GRUB sin contraseña para evitar la escalada a `root` mediante acceso físico.
 
-1. Generar el hash:
-   ```bash
-   grub-mkpasswd-pbkdf2
-   ```
-2. Definir superusuario editando `/etc/grub.d/40_custom`:
-   ```text
-   set superusers="admin"
-   password_pbkdf2 admin grub.pbkdf2.sha512.<hash_generado>
-   ```
-3. Permitir arranque normal sin clave: añadir `--unrestricted` en las líneas `menuentry` de `/etc/grub.d/10_linux`.
-4. Aplicar los cambios:
-   ```bash
-   sudo update-grub
-   ```
-5. **Demostración de bypass con Live CD:** comprobar que con acceso físico y un Live USB se puede eludir la protección si el disco no está cifrado.
+### ¿Por qué es necesario?
+
+Por defecto, cualquier persona frente al equipo puede reiniciar, pulsar `e` en el menú de GRUB y añadir `init=/bin/bash` (o `rw init=/bin/sh`) a la línea `linux` del kernel. Esto arranca el sistema directamente con una shell de `root` sin pedir contraseña, permitiendo cambiar la clave de cualquier usuario o leer archivos del sistema.
+
+### 1. Generar el hash PBKDF2 de la contraseña
+
+Ejecuta en terminal e introduce la contraseña deseada para el superusuario de GRUB:
+
+```bash
+grub-mkpasswd-pbkdf2
+```
+
+Salida esperada (copia la cadena completa desde `grub.pbkdf2.sha512...`):
+
+```text
+Enter password:
+Reenter password:
+PBKDF2 hash of your password is grub.pbkdf2.sha512.10000.<salt>.<hash>
+```
+
+### 2. Definir el superusuario en `/etc/grub.d/40_custom`
+
+Añade al final de `/etc/grub.d/40_custom`:
+
+```text
+set superusers="admin"
+password_pbkdf2 admin grub.pbkdf2.sha512.10000.<hash_generado>
+```
+
+### 3. Permitir arranque normal sin pedir contraseña (`--unrestricted`)
+
+Para que el sistema arranque con normalidad sin pedir clave a los usuarios, pero siga exigiendo autenticación al pulsar `e` (editar) o `c` (consola), añade `--unrestricted` en la definición `CLASS` o en las líneas `menuentry` de `/etc/grub.d/10_linux`:
+
+```bash
+# Ejemplo en /etc/grub.d/10_linux (o sustituyendo en menuentry)
+CLASS="--class gnu-linux --class gnu --class os --unrestricted"
+```
+
+### 4. Regenerar la configuración y verificar
+
+```bash
+sudo update-grub
+grep -E "superusers|password_pbkdf2|--unrestricted" /boot/grub/grub.cfg | head -n 5
+```
+
+### 5. Comprobación en el arranque
+
+- **Arranque normal:** el equipo inicia el sistema operativo automáticamente tras el tiempo de espera sin pedir contraseña de GRUB.
+- **Intento de edición (`e`) o consola (`c`):** GRUB bloquea la acción y muestra:
+  ```text
+  Enter username: admin
+  Password:
+  ```
+  Sin credenciales válidas, no es posible modificar parámetros del kernel ni usar `init=/bin/bash`.
+
+### 6. Demostración de bypass con Live CD/USB (límite de la defensa)
+
+Si el equipo permite arrancar desde un Live USB/CD y el disco **no está cifrado**, un atacante con acceso físico puede eludir GRUB fácilmente:
+
+```bash
+# Desde un Live USB: montar la partición raíz del sistema
+sudo mount /dev/sda2 /mnt
+# Acceder con chroot o editar directamente /mnt/etc/grub.d/40_custom y /mnt/etc/shadow
+sudo chroot /mnt passwd root
+```
+
+**Conclusión:** proteger GRUB frena modificaciones casuales desde el menú de arranque, pero **no sustituye al cifrado de disco**. La defensa completa frente a acceso físico combina: contraseña en **BIOS/UEFI** (deshabilitar arranque por USB) + **Secure Boot** + **cifrado de disco completo con LUKS (P9)**.
 
 ---
 
@@ -739,68 +791,179 @@ sha256sum -c SHA256SUMS
 
 ## P9 · Cifrado de volúmenes con LUKS (CE g)
 
-### 0. Fundamentos
+### 0. Fundamentos y arquitectura de la pila
 
 | Pieza | Dónde vive | Qué hace |
 | :--- | :--- | :--- |
 | `dm-crypt` | Kernel (*device mapper*) | Cifra y descifra sectores al vuelo. No guarda nada en disco. |
-| `LUKS` | Formato en disco | Cabecera estándar que guarda los parámetros y la clave maestra. |
+| `LUKS` | Formato en disco | Cabecera estándar que guarda los parámetros y la clave maestra (*master key*). |
 | `cryptsetup` | Espacio de usuario | Lee la cabecera LUKS, obtiene la clave maestra y configura `dm-crypt`. |
 
-### 1. Crear el contenedor y leer la cabecera
+La pila completa de almacenamiento cifrado queda estructurada en capas:
 
-```bash
-sudo parted -s /dev/sdb mklabel gpt mkpart datos 1MiB 100%
-sudo cryptsetup luksFormat --type luks2 /dev/sdb1
-sudo cryptsetup luksDump /dev/sdb1
-sudo cryptsetup open /dev/sdb1 datos_cifrados
-sudo pvcreate /dev/mapper/datos_cifrados
-sudo vgcreate vg_seguro /dev/mapper/datos_cifrados
-sudo lvcreate -L 1G -n lv_proyectos vg_seguro
-sudo mkfs.ext4 /dev/vg_seguro/lv_proyectos
-sudo mkdir -p /srv/proyectos
-sudo mount /dev/vg_seguro/lv_proyectos /srv/proyectos
+```text
+/dev/sdb (disco físico)
+ └─ /dev/sdb1 (partición GPT)
+     └─ LUKS2 + dm-crypt ──► /dev/mapper/datos_cifrados (dispositivo descifrado)
+         └─ LVM: PV ─► VG (vg_seguro) ─► LV (lv_proyectos, 1 GiB)
+             └─ ext4 ──► /srv/proyectos (punto de montaje)
 ```
+
+---
+
+### 1. Crear el contenedor, la pila LVM y leer la cabecera
+
+1. **Particionar el disco (`/dev/sdb`) con tabla GPT:**
+   ```bash
+   sudo parted -s /dev/sdb mklabel gpt mkpart datos 1MiB 100%
+   ```
+2. **Formatear la partición como contenedor LUKS2** (pedirá confirmación en mayúsculas `YES` y la *Passphrase A* para el `slot 0`):
+   ```bash
+   sudo cryptsetup luksFormat --type luks2 /dev/sdb1
+   ```
+3. **Inspeccionar la cabecera LUKS2** (UUID, cifrado `aes-xts-plain64`, función de derivación `argon2id` y *keyslots* activos):
+   ```bash
+   sudo cryptsetup luksDump /dev/sdb1
+   ```
+4. **Abrir el contenedor cifrado** (crea el mapeo `/dev/mapper/datos_cifrados`):
+   ```bash
+   sudo cryptsetup open /dev/sdb1 datos_cifrados
+   ```
+5. **Crear la pila LVM sobre el dispositivo descifrado, formatear en `ext4` y montar:**
+   ```bash
+   sudo pvcreate /dev/mapper/datos_cifrados
+   sudo vgcreate vg_seguro /dev/mapper/datos_cifrados
+   sudo lvcreate -L 1G -n lv_proyectos vg_seguro
+   sudo mkfs.ext4 /dev/vg_seguro/lv_proyectos
+   sudo mkdir -p /srv/proyectos
+   sudo mount /dev/vg_seguro/lv_proyectos /srv/proyectos
+   ```
 
 ![Creación y montaje del volumen cifrado con LUKS y LVM](./capturas/04_p9_luks_volumen_montaje.png)
 
-### 3. Gestión de Claves
+---
 
-Añadir Passphrase B (slot 1):
-```bash
-sudo cryptsetup luksAddKey /dev/sdb1
-```
+### 2. Verificación de la pila, escritura y cierre seguro
 
-Añadir Keyfile (slot 2):
-```bash
-sudo install -d -m 700 /etc/cryptsetup-keys.d
-sudo dd if=/dev/urandom of=/etc/cryptsetup-keys.d/datos_cifrados.key bs=64 count=1
-sudo chmod 400 /etc/cryptsetup-keys.d/datos_cifrados.key
-sudo cryptsetup luksAddKey /dev/sdb1 /etc/cryptsetup-keys.d/datos_cifrados.key
-```
+1. **Comprobar la jerarquía completa y el estado del cifrado:**
+   ```bash
+   lsblk -f /dev/sdb
+   sudo cryptsetup status datos_cifrados
+   ```
+2. **Probar lectura/escritura en el volumen montado:**
+   ```bash
+   echo "Datos confidenciales del proyecto" | sudo tee /srv/proyectos/secreto.txt
+   cat /srv/proyectos/secreto.txt
+   ```
+3. **Comprobar que en el disco físico los datos no son legibles sin abrir LUKS:**
+   ```bash
+   sudo blkid /dev/sdb1                  # Tipo: crypto_LUKS
+   sudo hexdump -C -n 64 /dev/sdb1       # Solo cabecera LUKS; el resto es ruido cifrado
+   ```
+4. **Desmontar y cerrar el contenedor en orden inverso** (primero sistema de archivos, luego LVM, por último `dm-crypt`):
+   ```bash
+   sudo umount /srv/proyectos
+   sudo vgchange -an vg_seguro
+   sudo cryptsetup close datos_cifrados
+   ```
+   Tras ejecutar `cryptsetup close`, `/dev/mapper/datos_cifrados` y `/dev/vg_seguro/lv_proyectos` desaparecen y los datos quedan inaccesibles hasta volver a abrir el volumen.
 
-Copia de seguridad de la cabecera:
-```bash
-sudo cryptsetup luksHeaderBackup /dev/sdb1 --header-backup-file /root/sdb1-cabecera.img
-```
+---
+
+### 3. Gestión de credenciales (*keyslots*) y recuperación de cabecera
+
+LUKS2 permite múltiples credenciales independientes (*keyslots* `0`–`31`), todas capaces de descifrar la misma clave maestra (*master key*):
+
+1. **Añadir una segunda contraseña (*Passphrase B*, slot 1):**
+   ```bash
+   sudo cryptsetup luksAddKey /dev/sdb1
+   ```
+2. **Crear y añadir un *keyfile* aleatorio de 512 bits (64 bytes, slot 2):**
+   ```bash
+   sudo install -d -m 700 /etc/cryptsetup-keys.d
+   sudo dd if=/dev/urandom of=/etc/cryptsetup-keys.d/datos_cifrados.key bs=64 count=1
+   sudo chmod 400 /etc/cryptsetup-keys.d/datos_cifrados.key
+   sudo cryptsetup luksAddKey /dev/sdb1 /etc/cryptsetup-keys.d/datos_cifrados.key
+   ```
+3. **Verificar los *keyslots* activos:**
+   ```bash
+   sudo cryptsetup luksDump /dev/sdb1 | grep -A2 "Keyslots:"
+   ```
+4. **Revocar una credencial** (por ejemplo, eliminar el slot `1` si una contraseña se compromete o un usuario deja la organización):
+   ```bash
+   sudo cryptsetup luksKillSlot /dev/sdb1 1
+   ```
+5. **Copia de seguridad y restauración de la cabecera LUKS:**
+   ```bash
+   # Guardar copia de seguridad fuera del volumen cifrado
+   sudo cryptsetup luksHeaderBackup /dev/sdb1 --header-backup-file /root/sdb1-cabecera.img
+   sudo chmod 600 /root/sdb1-cabecera.img
+
+   # En caso de corrupción de la cabecera, restaurarla desde la copia:
+   sudo cryptsetup luksHeaderRestore /dev/sdb1 --header-backup-file /root/sdb1-cabecera.img
+   ```
 
 ![Gestión de claves y copia de seguridad de cabecera LUKS](./capturas/05_p9_luks_claves_cabecera.png)
 
-### 4. Arranque y Desbloqueo
+---
 
-En `/etc/crypttab`:
-```text
-datos_cifrados UUID=<uuid_de_sdb1> /etc/cryptsetup-keys.d/datos_cifrados.key luks,nofail
-```
+### 4. Arranque y desbloqueo (*Passphrase* vs. *Keyfile*)
 
-En `/etc/fstab`:
+Obtener el UUID de la partición cifrada con `sudo blkid -s UUID -o value /dev/sdb1`:
+
+- **Opción A — Arranque interactivo con *passphrase*:**  
+  En `/etc/crypttab` se coloca `none` como tercer campo para que el sistema solicite la contraseña por consola durante el arranque:
+  ```text
+  datos_cifrados UUID=<uuid_de_sdb1> none luks,nofail
+  ```
+- **Opción B — Desbloqueo automático con *keyfile*:**  
+  En `/etc/crypttab` se indica la ruta al fichero clave:
+  ```text
+  datos_cifrados UUID=<uuid_de_sdb1> /etc/cryptsetup-keys.d/datos_cifrados.key luks,nofail
+  ```
+
+En `/etc/fstab` se configura el montaje automático del volumen lógico (la opción `nofail` evita que el sistema entre en *emergency mode* si el disco no está presente):
 ```text
 /dev/mapper/vg_seguro-lv_proyectos /srv/proyectos ext4 defaults,nofail 0 2
+```
+
+Aplicar y comprobar antes y después de reiniciar:
+```bash
+sudo systemctl daemon-reload
+sudo mount -a
+# Tras reiniciar (sudo reboot):
+lsblk -f /dev/sdb
+df -h /srv/proyectos
 ```
 
 ![Configuración de /etc/crypttab y /etc/fstab](./capturas/06_p9_crypttab_fstab.png)
 
 ![Verificación de arranque y desbloqueo automático LUKS](./capturas/07_p9_arranque_desbloqueo.png)
+
+---
+
+### 5. Cuestiones (C1–C10)
+
+1. **C1. Diferencia entre `dm-crypt`, `LUKS` y `cryptsetup`:**  
+   `dm-crypt` es el subsistema del kernel Linux (*device mapper*) que cifra y descifra sectores en tiempo real; `LUKS` es el formato estándar de cabecera en disco que almacena la clave maestra cifrada y los parámetros; `cryptsetup` es la herramienta de espacio de usuario que lee la cabecera LUKS, valida la credencial y configura `dm-crypt`.
+2. **C2. ¿Por qué se coloca LVM encima de LUKS (`LUKS → LVM`) y no al revés?**  
+   Porque al cifrar el volumen físico completo con LUKS antes de crear el PV/VG/LV, todos los volúmenes lógicos (datos, *swap*, etc.) quedan protegidos bajo un único contenedor, basta con una sola contraseña/keyfile al arrancar y no se filtran metadatos de LVM (nombres de grupos o volúmenes) en claro.
+3. **C3. ¿Por qué conviene sobrescribir el disco con datos aleatorios antes de `luksFormat`?**  
+   Para evitar que queden restos de datos antiguos sin cifrar y para que un atacante no pueda distinguir qué sectores contienen datos cifrados reales y cuáles están vacíos (análisis de espacio libre).
+4. **C4. ¿Qué función cumplen los *keyslots* en LUKS2?**  
+   Permiten almacenar hasta 32 credenciales independientes (contraseñas o *keyfiles*) que descifran la **misma clave maestra** (*master key*). Así se pueden añadir, cambiar o revocar accesos de distintos administradores sin tener que volver a cifrar todo el disco.
+5. **C5. ¿Por qué LUKS2 usa `argon2id` por defecto como PBKDF?**  
+   Porque `argon2id` es una función de derivación de claves resistente a ataques de fuerza bruta con GPU y ASIC, al exigir gran cantidad de memoria RAM además de tiempo de CPU para probar cada contraseña.
+6. **C6 (clave). ¿Qué ocurre si se corrompe o borra la cabecera LUKS y no existe `luksHeaderBackup`? ¿Basta con recordar la contraseña?**  
+   **No.** Si la cabecera LUKS se destruye y no hay copia de seguridad, **todos los datos del volumen se pierden de forma irreversible**, aunque se conozca perfectamente la contraseña. La contraseña por sí sola no descifra los sectores: únicamente sirve para desbloquear la clave maestra almacenada dentro de la cabecera.
+7. **C7. ¿Qué riesgo implica guardar el *keyfile* en `/etc/cryptsetup-keys.d/` si la partición raíz `/` no está cifrada?**  
+   Si un atacante roba el equipo o arranca desde un Live USB, podrá leer el *keyfile* directamente desde `/` sin cifrar y utilizarlo para abrir `/dev/sdb1`, anulando por completo la protección del volumen de datos. El desbloqueo automático con *keyfile* solo es seguro si `/` también está cifrada (o si el *keyfile* reside en un token/USB externo que se retira).
+8. **C8. ¿Para qué sirve la opción `nofail` en `/etc/crypttab` y `/etc/fstab`?**  
+   Indica a `systemd` que el sistema debe continuar arrancando aunque ese disco cifrado falle, esté desconectado o tarde en responder, evitando que el servidor quede bloqueado en *emergency mode* sin acceso por red/SSH.
+9. **C9 (clave). Un administrador que conocía la *Passphrase B* (slot 1) deja la empresa. ¿Hay que recifrar todo el volumen? ¿Qué se debe hacer?**  
+   No es necesario recifrar los datos: basta con revocar su credencial eliminando el slot correspondiente mediante `sudo cryptsetup luksKillSlot /dev/sdb1 1` (o `luksRemoveKey`). *Matiz importante:* si esa persona tuvo privilegios de `root` y pudo copiar el *keyfile*, una copia de la cabecera o extraer la clave maestra de memoria, entonces sí sería necesario rotar la clave maestra (`cryptsetup reencrypt`) o migrar los datos a un volumen nuevo.
+10. **C10 (clave). ¿Frente a qué amenazas protege LUKS y frente a cuáles no cuando el sistema está encendido?**  
+    LUKS es **cifrado en reposo**: protege frente al robo físico del disco, la entrega de discos averiados a garantía o el arranque mediante Live USB cuando el volumen está cerrado. **No protege** mientras el volumen está abierto y montado frente a un atacante que comprometa el sistema operativo o a un usuario con permisos de lectura sobre `/srv/proyectos`, ni protege la información cuando viaja por la red (para eso se requiere control de acceso lógico y cifrado en tránsito como TLS o SSH).
 
 ### Rúbrica de evaluación P9
 
