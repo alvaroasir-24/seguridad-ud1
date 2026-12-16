@@ -710,6 +710,8 @@ set superusers="admin"
 password_pbkdf2 admin grub.pbkdf2.sha512.10000.<hash_generado>
 ```
 
+![Ejemplo de configuración de /etc/grub.d/40_custom en nano](./capturas/16_p6_grub_40_custom_nano.png)
+
 ### 3. Permitir arranque normal sin pedir contraseña (`--unrestricted`)
 
 Para que el sistema arranque con normalidad sin pedir clave a los usuarios, pero siga exigiendo autenticación al pulsar `e` (editar) o `c` (consola), añade `--unrestricted` en la definición `CLASS` o en las líneas `menuentry` de `/etc/grub.d/10_linux`:
@@ -814,6 +816,8 @@ Configuración básica en `/etc/nut/ups.conf` (para un SAI USB estándar o Riell
     port = auto
     desc = "SAI Armario Comunicaciones"
 ```
+
+![Ejemplo de configuración de /etc/nut/ups.conf en nano](./capturas/15_p7_nut_ups_conf_nano.png)
 En `/etc/nut/nut.conf`:
 ```ini
 MODE=standalone
