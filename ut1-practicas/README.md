@@ -786,6 +786,14 @@ sudo chroot /mnt passwd root
 
 Un SAI sin monitorización solo aguanta unos minutos hasta agotar la batería y provoca igualmente un apagado brusco. Para evitarlo se conecta el SAI al servidor por **USB** o **RS-232** y se configura el apagado automático:
 
+```mermaid
+flowchart LR
+    RED["Red eléctrica 230 V"] --> SAI["SAI Riello iDialog (batería + inversor)"]
+    SAI -- "Alimentación protegida" --> SRV["Servidor / Armario de comunicaciones"]
+    SAI -- "Cable USB / RS-232 (telemetría)" --> MON["PowerShield / NUT (upsmon)"]
+    MON -- "Batería < 20 % o < 5 min" --> SHUT["Apagado controlado del SO"]
+```
+
 #### Opción A · Software del fabricante (SAI Riello iDialog + PowerShield en el aula)
 1. Conectar el cable USB del SAI Riello iDialog al equipo y comprobar que el sistema lo detecta.
 2. Abrir **PowerShield** (cliente de monitorización) y verificar los parámetros en tiempo real:
