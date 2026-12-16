@@ -741,6 +741,45 @@ sudo chroot /mnt passwd root
 - **d) Modelo comercial y tipo de SAI:** Se selecciona un SAI comercial de `750 VA` / `1000 VA`. Tipo: **Línea interactiva** o **Doble conversión (Online)** para garantizar mínimo o nulo tiempo de transferencia a los servidores.
 - **e) Autonomía estimada:** Aproximadamente 10–15 minutos a media carga, suficiente para realizar un apagado controlado.
 
+### 4) Monitorización y apagado controlado
+
+Un SAI sin monitorización solo aguanta unos minutos hasta agotar la batería y provoca igualmente un apagado brusco. Para evitarlo se conecta el SAI al servidor por **USB** o **RS-232** y se configura el apagado automático:
+
+#### Opción A · Software del fabricante (SAI Riello iDialog + PowerShield en el aula)
+1. Conectar el cable USB del SAI Riello iDialog al equipo y comprobar que el sistema lo detecta.
+2. Abrir **PowerShield** (cliente de monitorización) y verificar los parámetros en tiempo real:
+   - **Estado de entrada:** `Normal` (alimentado por red) o `En batería` (corte eléctrico).
+   - **Carga conectada (`Load %`):** porcentaje de capacidad usada respecto al máximo del SAI.
+   - **Nivel de batería (`Battery %`)** y **autonomía restante estimada** (minutos).
+   - **Tensión de entrada / salida:** ~`230 V` / `50 Hz`.
+3. Configurar la **regla de apagado controlado**: ordenar el cierre limpio del sistema operativo cuando la batería baje de un umbral seguro (por ejemplo, `20 %` o `5 minutos` restantes, o tras `2 minutos` de corte eléctrico sostenido), evitando la corrupción de datos en disco.
+
+#### Opción B · Monitorización en Linux con NUT (*Network UPS Tools*)
+```bash
+sudo apt update && sudo apt install nut
+```
+Configuración básica en `/etc/nut/ups.conf` (para un SAI USB estándar o Riello):
+```ini
+[sai_aula]
+    driver = riello_usb   # o usbhid-ups según modelo
+    port = auto
+    desc = "SAI Armario Comunicaciones"
+```
+En `/etc/nut/nut.conf`:
+```ini
+MODE=standalone
+```
+Reiniciar el servicio y consultar el estado del SAI por consola:
+```bash
+sudo systemctl restart nut-server nut-monitor
+upsc sai_aula@localhost
+```
+Variables clave devueltas por `upsc`:
+- `ups.status: OL` (*On Line*, red eléctrica normal) o `OB` (*On Battery*, funcionando con batería; `LB` = *Low Battery*, dispara el apagado automático).
+- `battery.charge`: porcentaje actual de carga de la batería.
+- `ups.load`: porcentaje de carga conectada.
+- `battery.runtime`: autonomía restante estimada en segundos.
+
 ---
 
 ## P8 · Copias de seguridad incrementales con tar — CE a/b
