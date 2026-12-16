@@ -492,55 +492,91 @@ lastb # lista de inicios de sesión fallidos
 
 > **Optativa.** La práctica principal de cifrado en reposo es P9 (LUKS); P3 se mantiene como contraste o refuerzo de trabajo autónomo.
 
-**Objetivo:** cifrar la carpeta de datos del usuario para que, ante robo/pérdida del equipo o arranque con Live CD, los datos sean ilegibles.
+**Objetivo:** cifrar la carpeta de datos del usuario a nivel de sistema de archivos apilado para que, ante robo/pérdida del equipo o arranque con Live CD, los datos sean ilegibles.
+
+| Característica | `eCryptfs` (P3) | `LUKS` (P9) |
+| :--- | :--- | :--- |
+| **Nivel** | Sistema de archivos (directorio `~/Private` o `$HOME`) | Dispositivo de bloque (partición/disco completo) |
+| **Granularidad** | Por usuario / carpeta | Por volumen / partición (incluye *swap* y metadatos) |
+| **Desbloqueo** | Automático al iniciar sesión con PAM o manual | Al arrancar (`crypttab`) o manual (`cryptsetup open`) |
+
+### 1) Instalación y configuración de `~/Private`
 
 ```bash
-sudo apt install ecryptfs-utils
-# Crear carpeta cifrada privada (~/Private)
+sudo apt update && sudo apt install ecryptfs-utils
+# Crear carpeta cifrada privada (~/Private cifrada sobre ~/.Private)
 ecryptfs-setup-private
 ```
 
-Cerrar sesión y volver a entrar; montar/desmontar con:
+Cerrar sesión y volver a entrar (o montar/desmontar manualmente):
 ```bash
 ecryptfs-mount-private
 ecryptfs-umount-private
 ```
 
-Para cifrar el directorio personal completo de un usuario existente:
+### 2) Verificación de cifrado en reposo
+
+```bash
+# 1. Con la carpeta montada, crear un archivo de prueba legible
+echo "Documento confidencial" > ~/Private/secreto.txt
+cat ~/Private/secreto.txt
+
+# 2. Comprobar que en ~/.Private los datos y nombres están cifrados
+ls -la ~/.Private
+
+# 3. Desmontar y comprobar que ~/Private deja de mostrar el contenido en claro
+ecryptfs-umount-private
+ls -la ~/Private
+```
+
+### 3) Migrar el directorio personal completo (opcional)
+
+Para cifrar todo el `$HOME` de un usuario existente (debe ejecutarse desde otro usuario con `sudo` mientras el usuario destino tiene la sesión cerrada):
 ```bash
 sudo ecryptfs-migrate-home -u usuario
 ```
-
-> **Evidencia:** mostrar que, con la carpeta desmontada (o vista desde otro sistema), el contenido aparece cifrado; y que montada es legible.
 
 ---
 
 ## P4 · Recuperación de credenciales: por qué la longitud importa (CE g)
 
-**Trabajo autónomo guiado.** Solo en VM propias del laboratorio. El objetivo es evidenciar la debilidad de contraseñas cortas/simples y la fortaleza del cifrado y la longitud.
+**Trabajo autónomo guiado.** Solo en VM propias del laboratorio. El objetivo es evidenciar la debilidad de contraseñas cortas/simples y la fortaleza del cifrado, el *salting* y la longitud.
 
 ### A) Windows 7 — Ophcrack (LiveCD, tablas rainbow)
 
 - En una VM de Windows 7, poner contraseñas cortas y simples a los usuarios. Apagar.
-- Arrancar desde el LiveCD de Ophcrack (`ophcrack.sourceforge.net`) en modo gráfico automático. Ophcrack lee los hashes de `C:\Windows\System32\Config` y los ataca con tablas rainbow y diccionario.
-- Repetir cambiando una contraseña recuperada por otra larga, con espacios y caracteres especiales.
+- Arrancar desde el LiveCD de Ophcrack (`ophcrack.sourceforge.net`) en modo gráfico automático. Ophcrack lee los hashes NTLM de `C:\Windows\System32\Config\SAM` y los ataca mediante **tablas rainbow** (hashes precalculados que intercambian almacenamiento por tiempo de cálculo, posibles porque NTLM no utiliza *salt*).
+- Repetir cambiando una contraseña recuperada por otra larga (≥ 14 caracteres), con espacios y caracteres especiales, comprobando que las tablas rainbow estándar no logran revertirla.
 
 ### B) Linux — John the Ripper sobre `/etc/shadow`
 
-En Ubuntu, revisar `/etc/shadow` (solo root): la 2.ª columna es el hash. El prefijo indica el algoritmo: `$1$` = MD5, `$5$` = SHA-256, `$6$` = SHA-512, `$y$` = yescrypt.
+En Linux, `/etc/shadow` (solo legible por `root`) almacena los hashes con **salt** aleatorio por usuario, lo que inutiliza las tablas rainbow y obliga a probar candidatas una a una:
+
+| Prefijo | Algoritmo | Fortaleza relativa |
+| :---: | :--- | :--- |
+| `$1$` | MD5 (obsoleto) | Muy débil (rápido de crackear) |
+| `$5$` | SHA-256 | Media |
+| `$6$` | SHA-512 | Alta |
+| `$y$` | `yescrypt` (Debian/Ubuntu actuales) | Muy alta (resistente a GPU/ASIC por uso de memoria) |
 
 ```bash
 # Combinar passwd y shadow
 sudo unshadow /etc/passwd /etc/shadow > crackme.txt
 
-# Ataques
-john --single crackme.txt                                   # reglas simples + nombre
+# Ataques de menor a mayor coste
+john --single crackme.txt                                   # reglas simples + nombre de usuario
 john --wordlist=/usr/share/wordlists/rockyou.txt crackme.txt # diccionario
 john --incremental crackme.txt                             # fuerza bruta
 john --show crackme.txt                                    # ver resultados
 ```
 
-> **Conclusión:** documentar cuánto tarda cada tipo de contraseña. Entrega en PDF con capturas del proceso y conclusiones sobre longitud/complejidad.
+### Conclusiones sobre longitud y complejidad
+
+| Tipo de contraseña | Ejemplo | Resultado frente a Ophcrack / John |
+| :--- | :--- | :--- |
+| Corta solo minúsculas (6 car.) | `carlos` | Cae en segundos por diccionario o fuerza bruta. |
+| Corta con número final (8 car.) | `Madrid24` | Cae rápidamente con diccionario + reglas (`--rules`). |
+| Larga con mezcla y símbolos (≥ 14 car.) | `C4fe_Largo!2026#` | Inviable por fuerza bruta y ausente en diccionarios; cada carácter añadido multiplica exponencialmente el espacio de búsqueda. |
 
 ---
 
@@ -583,9 +619,14 @@ sfc /scannow
 findstr /c:"[SR]" "%WinDir%\Logs\CBS\CBS.log" > "%USERPROFILE%\Desktop\sfc_detalles.txt"
 ```
 
+Interpretación de los posibles resultados en `sfc_detalles.txt` (líneas `[SR]`):
+- *«No se encontraron infracciones de integridad»*: todos los archivos protegidos coinciden con el almacén `WinSxS`.
+- *«Encontró archivos dañados y los reparó correctamente»*: SFC sustituyó los ficheros alterados usando copias sanas de `WinSxS`.
+- *«Encontró archivos dañados y no consiguió reparar algunos de ellos»*: el almacén `WinSxS` también está dañado; es necesario ejecutar primero `DISM /RestoreHealth` y volver a lanzar `sfc /scannow`.
+
 ### 5. Comando DISM de Windows
 
-`DISM` (*Deployment Image Servicing and Management*) repara el almacén de componentes (`WinSxS`) del que depende SFC.
+`DISM` (*Deployment Image Servicing and Management*) repara el almacén de componentes (`WinSxS`) del que depende SFC. Debe ejecutarse **antes** que `sfc /scannow` cuando el almacén local presenta corrupción:
 
 ```cmd
 DISM /Online /Cleanup-Image /CheckHealth
@@ -821,6 +862,8 @@ tar --listed-incremental=copias/datos.snar -czf copias/inc2.tar.gz datos
 for f in full inc1 inc2; do tar --listed-incremental=/dev/null -xzf copias/$f.tar.gz -C restore; done
 diff -r datos restore/datos && echo "Sin diferencias"
 ```
+
+> **Nota técnica:** el fichero `datos.snar` guarda las marcas de tiempo e inodos de cada nivel para calcular qué ha cambiado en la siguiente incremental (debe conservarse junto a las copias). Al restaurar, se pasa `--listed-incremental=/dev/null` para que `tar` aplique también los borrados registrados en `inc2.tar.gz` (como la eliminación de `doc2.txt`) y deje `restore/datos` idéntico al estado final de `datos`.
 
 ### 6) Integridad con hashes
 
