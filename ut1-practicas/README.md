@@ -459,6 +459,8 @@ deny = 3
 unlock_time = 900 # 15 min = 900 s
 ```
 
+![Ejemplo de configuración de pwquality.conf y faillock.conf en nano](./capturas/20_p2_pam_pwquality_faillock_nano.png)
+
 Añadir en `/etc/pam.d/common-auth`:
 ```text
 auth required pam_faillock.so preauth silent deny=3 unlock_time=900
@@ -727,6 +729,8 @@ Para que el sistema arranque con normalidad sin pedir clave a los usuarios, pero
 CLASS="--class gnu-linux --class gnu --class os --unrestricted"
 ```
 
+![Ejemplo de configuración de /etc/grub.d/10_linux con --unrestricted en nano](./capturas/21_p6_grub_10_linux_nano.png)
+
 ### 4. Regenerar la configuración y verificar
 
 ```bash
@@ -825,6 +829,8 @@ Reiniciar el servicio y consultar el estado del SAI por consola:
 sudo systemctl restart nut-server nut-monitor
 upsc sai_aula@localhost
 ```
+
+![Ejemplo de configuración de nut.conf y upsmon.conf en nano](./capturas/22_p7_nut_upsmon_nano.png)
 Variables clave devueltas por `upsc`:
 - `ups.status: OL` (*On Line*, red eléctrica normal) o `OB` (*On Battery*, funcionando con batería; `LB` = *Low Battery*, dispara el apagado automático).
 - `battery.charge`: porcentaje actual de carga de la batería.
