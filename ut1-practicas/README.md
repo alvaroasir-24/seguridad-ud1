@@ -606,6 +606,24 @@ sudo rkhunter --propupd
 sudo rkhunter --check --sk --report-warnings-only --logfile "$HOME/informe_rkhunter.log"
 ```
 
+#### Evidencias en Debian 13
+
+Actualización de la base de datos de propiedades (`rkhunter --propupd`) e inicio de comprobación (`rkhunter -c`):
+
+![rkhunter --propupd y rkhunter -c](./capturas/08_p5_rkhunter_propupd.png)
+
+Resumen de comprobaciones del sistema (`138` ficheros verificados, `495` rootkits comprobados, `0` posibles rootkits):
+
+![Resumen de comprobaciones de rkhunter](./capturas/09_p5_rkhunter_summary.png)
+
+Salida de advertencias (`rkhunter --check --rwo`):
+
+![Advertencias de rkhunter con --rwo](./capturas/10_p5_rkhunter_warnings.png)
+
+Simulación de alteración en `/bin/whoami` y detección del cambio de hash, tamaño y fecha de modificación con `rkhunter --check --enable properties --rwo`:
+
+![Detección de alteración en /usr/bin/whoami con rkhunter](./capturas/11_p5_rkhunter_deteccion_whoami.png)
+
 ### 8. Entrega final
 
 Subir a la plataforma: `sfc_detalles.txt` e `informe_rkhunter.log`.
