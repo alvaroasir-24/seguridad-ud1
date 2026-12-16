@@ -265,12 +265,16 @@ Explotan el factor humano manipulando emociones como el miedo, la urgencia, la c
 - Asimétrico (envío): cifra para tu compañero (`gpg --encrypt --armor --recipient su@correo informe.txt`), envíaselo y que lo descifre (`gpg --decrypt`).
 - Firma: `gpg --detach-sign --armor informe.txt`; el compañero ejecuta `gpg --verify informe.txt.asc informe.txt`. Cambia un solo byte del fichero y repite la verificación.
 
+![Evidencia GnuPG: huella, importación, cifrado, firma válida y fallo tras modificar 1 byte](./capturas/12_aa7_gnupg_firma_y_cifrado.png)
+
 ### Parte 2 · TLS: inspeccionar el canal
 
 - Consulta el certificado de una web:
   ```bash
   openssl s_client -connect <dominio>:443 -servername <dominio> </dev/null | openssl x509 -noout -subject -issuer -dates -fingerprint -sha256
   ```
+
+![Inspección del certificado TLS con openssl s_client](./capturas/13_aa7_tls_openssl_certificado.png)
 - Con Wireshark (o `tshark`), captura mientras abres esa web con `https://`. Filtra `tls.handshake.type == 1` (ClientHello) y `== 2` (ServerHello). Anota: versión de TLS, *cipher suite* elegida, nombre del servidor (SNI) y el certificado.
 - Comprueba que los paquetes *Application Data* no muestran el contenido.
 - Contraste: captura una página servida por HTTP (p. ej. un Apache sin TLS en una VM del aula) y usa *Follow TCP stream*. ¿Qué se lee ahora?
@@ -280,6 +284,8 @@ Explotan el factor humano manipulando emociones como el miedo, la urgencia, la c
 - `ssh-keygen -t ed25519`, `ssh-copy-id usuario@servidor` y accede sin contraseña.
 - En el primer acceso anota la huella del servidor y compárala con la real (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` en el servidor). Localiza la entrada en `~/.ssh/known_hosts`.
 - En el servidor del laboratorio (con otra sesión abierta por seguridad) pon `PasswordAuthentication no` en `sshd_config`, recarga el servicio y comprueba que ya no admite contraseña.
+
+![Generación de par de claves SSH Ed25519 y huella SHA-256](./capturas/14_aa7_ssh_keygen_ed25519.png)
 
 ### Cierre
 
